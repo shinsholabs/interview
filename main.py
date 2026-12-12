@@ -1,5 +1,6 @@
 from pathlib import Path
 from html import escape
+import random
 
 import pandas as pd
 import streamlit as st
@@ -15,7 +16,7 @@ st.markdown(
     <style>
       html, body, [data-testid="stAppViewContainer"] { height: 100%; }
       [data-testid="stAppViewContainer"] { background: #101114; color: #f5f4f0; }
-      [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stMainBlockContainer"] > div:first-child { display: none; }
+      [data-testid="stHeader"], [data-testid="stToolbar"] { display: none; }
       [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: 100% !important; }
       .stage { min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
                align-items: center; padding: 5vh 7vw 12vh; box-sizing: border-box; }
@@ -51,17 +52,29 @@ if "index" not in st.session_state:
     st.session_state.index = 0
 if "playing" not in st.session_state:
     st.session_state.playing = True
+if "order" not in st.session_state or len(st.session_state.order) != len(articles):
+    st.session_state.order = random.sample(range(len(articles)), len(articles))
 
-# 자동 새로고침은 실행 중일 때만 켜고, 30초마다 다음 D열 셀로 이동합니다.
+
+def move_next():
+    if st.session_state.index + 1 >= len(articles):
+        # 모든 기사를 한 번씩 보여준 뒤 새 무작위 순서를 만듭니다.
+        st.session_state.order = random.sample(range(len(articles)), len(articles))
+        st.session_state.index = 0
+    else:
+        st.session_state.index += 1
+
+
+# 자동 새로고침은 실행 중일 때만 켜고, 30초마다 무작위 순서의 다음 문장으로 이동합니다.
 if st.session_state.playing:
     st_autorefresh(interval=INTERVAL_MS, key="article_rotation")
     if st.session_state.get("refresh_seen", False):
-        st.session_state.index = (st.session_state.index + 1) % len(articles)
+        move_next()
     st.session_state.refresh_seen = True
 else:
     st.session_state.refresh_seen = False
 
-row = articles.iloc[st.session_state.index]
+row = articles.iloc[st.session_state.order[st.session_state.index]]
 content = escape(str(row["content"]))
 date_value = row["date"]
 if pd.isna(date_value):
@@ -95,7 +108,7 @@ with middle:
         st.rerun()
 with right:
     if st.button("다음 →", use_container_width=True):
-        st.session_state.index = (st.session_state.index + 1) % len(articles)
+        move_next()
         st.session_state.refresh_seen = False
         st.rerun()
 
