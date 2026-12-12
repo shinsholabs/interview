@@ -19,14 +19,14 @@ st.markdown(
       [data-testid="stHeader"], [data-testid="stToolbar"] { display: none; }
       [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: 100% !important; }
       .stage { min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
-               align-items: center; padding: 5vh 7vw 12vh; box-sizing: border-box; }
+               align-items: center; padding: 4vh 5vw 11vh; box-sizing: border-box; }
       .quote { width: min(100%, 1500px); font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
-               font-size: 48px; font-weight: 500; line-height: 1.65;
+               font-size: 36px; font-weight: 500; line-height: 1.65;
                letter-spacing: -0.045em; text-align: center; white-space: pre-wrap; word-break: keep-all; }
       .meta { margin-top: 5vh; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
-              color: #aaa9a5; font-size: clamp(17px, 1.7vw, 26px); letter-spacing: .02em; }
+              color: #aaa9a5; font-size: 21px; letter-spacing: .02em; }
       .counter { position: fixed; right: 3vw; bottom: 2vh; color: #777; font-size: 14px; }
-      @media (max-width: 900px) { .stage { padding: 4vh 8vw 12vh; } }
+      @media (max-width: 900px) { .stage { padding: 3vh 5vw 11vh; } }
     </style>
     """,
     unsafe_allow_html=True,
@@ -113,8 +113,13 @@ with right:
         st.rerun()
 
 st.markdown(
-    "<style>div[data-testid='stHorizontalBlock'] { position: fixed; left: 50%; bottom: 2vh; "
-    "transform: translateX(-50%); width: min(520px, 74vw); opacity: .18; } "
-    "div[data-testid='stHorizontalBlock']:hover { opacity: 1; }</style>",
+    "<style>div[data-testid='stHorizontalBlock'] { position: fixed; z-index: 1000; left: 50%; bottom: 2vh; "
+    "transform: translateX(-50%); width: min(620px, 92vw); opacity: 1; "
+    "background: rgba(24, 25, 29, .96); border: 1px solid #55575e; border-radius: 16px; "
+    "padding: 8px 12px; box-sizing: border-box; } "
+    "div[data-testid='stHorizontalBlock'] button { min-height: 52px; color: #fff !important; "
+    "background: #34363d !important; border: 1px solid #777a83 !important; "
+    "font-size: 18px !important; font-weight: 600 !important; } "
+    "div[data-testid='stHorizontalBlock'] button:hover { background: #4b4e57 !important; }</style>",
     unsafe_allow_html=True,
 )
