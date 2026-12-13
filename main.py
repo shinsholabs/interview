@@ -48,33 +48,66 @@ if articles.empty:
     st.error("표시할 기사 내용이 없습니다.")
     st.stop()
 
-if "index" not in st.session_state:
-    st.session_state.index = 0
 if "playing" not in st.session_state:
     st.session_state.playing = True
+if "timer_generation" not in st.session_state:
+    st.session_state.timer_generation = 0
+if "last_refresh_count" not in st.session_state:
+    st.session_state.last_refresh_count = None
 if "order" not in st.session_state or len(st.session_state.order) != len(articles):
     st.session_state.order = random.sample(range(len(articles)), len(articles))
+    st.session_state.order_pos = 0
+if "history" not in st.session_state or not st.session_state.history:
+    # 기존 세션 상태를 이어받은 경우에도 현재 문장을 이력의 시작점으로 설정합니다.
+    st.session_state.order_pos = min(st.session_state.get("index", 0), len(articles) - 1)
+    st.session_state.history = st.session_state.order[: st.session_state.order_pos + 1]
+    st.session_state.history_cursor = len(st.session_state.history) - 1
+elif "history_cursor" not in st.session_state:
+    st.session_state.history_cursor = len(st.session_state.history) - 1
 
 
 def move_next():
-    if st.session_state.index + 1 >= len(articles):
-        # 모든 기사를 한 번씩 보여준 뒤 새 무작위 순서를 만듭니다.
-        st.session_state.order = random.sample(range(len(articles)), len(articles))
-        st.session_state.index = 0
+    # 이전으로 이동한 상태에서 다음을 누르면 기존 열람 기록 앞으로 되돌아갑니다.
+    if st.session_state.history_cursor < len(st.session_state.history) - 1:
+        st.session_state.history_cursor += 1
+        return
+
+    # 기록의 끝에서는 무작위 순서에서 다음 항목을 추가합니다.
+    if st.session_state.order_pos + 1 >= len(st.session_state.order):
+        new_order = random.sample(range(len(articles)), len(articles))
+        if len(new_order) > 1 and new_order[0] == st.session_state.history[-1]:
+            new_order[0], new_order[1] = new_order[1], new_order[0]
+        st.session_state.order = new_order
+        st.session_state.order_pos = 0
     else:
-        st.session_state.index += 1
+        st.session_state.order_pos += 1
+
+    article_index = st.session_state.order[st.session_state.order_pos]
+    st.session_state.history.append(article_index)
+    st.session_state.history_cursor = len(st.session_state.history) - 1
 
 
-# 자동 새로고침은 실행 중일 때만 켜고, 30초마다 무작위 순서의 다음 문장으로 이동합니다.
+def move_previous():
+    if st.session_state.history_cursor > 0:
+        st.session_state.history_cursor -= 1
+
+
+# 자동 새로고침 횟수가 실제 증가했을 때만 다음 기사로 이동합니다.
 if st.session_state.playing:
-    st_autorefresh(interval=INTERVAL_MS, key="article_rotation")
-    if st.session_state.get("refresh_seen", False):
-        move_next()
-    st.session_state.refresh_seen = True
-else:
-    st.session_state.refresh_seen = False
+    refresh_count = st_autorefresh(
+        interval=INTERVAL_MS,
+        key=f"article_rotation_{st.session_state.timer_generation}",
+    )
+    last_count = st.session_state.last_refresh_count
+    if last_count is None:
+        st.session_state.last_refresh_count = refresh_count
+    elif refresh_count > last_count:
+        for _ in range(refresh_count - last_count):
+            move_next()
+        st.session_state.last_refresh_count = refresh_count
 
-row = articles.iloc[st.session_state.order[st.session_state.index]]
+current_article_index = st.session_state.history[st.session_state.history_cursor]
+row = articles.iloc[current_article_index]
 content = escape(str(row["content"]))
 date_value = row["date"]
 if pd.isna(date_value):
@@ -89,7 +122,7 @@ meta_text = " · ".join(part for part in (date_text, media_text) if part)
 st.markdown(
     f'<main class="stage"><div class="quote">{content}</div>'
     f'<div class="meta">{meta_text}</div>'
-    f'<div class="counter">{st.session_state.index + 1} / {len(articles)}</div></main>',
+    f'<div class="counter">{st.session_state.order_pos + 1} / {len(articles)}</div></main>',
     unsafe_allow_html=True,
 )
 
@@ -97,19 +130,18 @@ st.markdown(
 left, middle, right = st.columns([1, 2, 1])
 with left:
     if st.button("← 이전", use_container_width=True):
-        st.session_state.index = (st.session_state.index - 1) % len(articles)
-        st.session_state.refresh_seen = False
+        move_previous()
         st.rerun()
 with middle:
     label = "일시정지" if st.session_state.playing else "재생"
     if st.button(label, use_container_width=True):
         st.session_state.playing = not st.session_state.playing
-        st.session_state.refresh_seen = False
+        st.session_state.timer_generation += 1
+        st.session_state.last_refresh_count = None
         st.rerun()
 with right:
     if st.button("다음 →", use_container_width=True):
         move_next()
-        st.session_state.refresh_seen = False
         st.rerun()
 
 st.markdown(
